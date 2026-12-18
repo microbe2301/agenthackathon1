@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env*
+!.env.example
+keys.txt
+.venv/
+__pycache__/
+playwright-report/
+test-results/
+*.log
