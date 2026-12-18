@@ -42,8 +42,8 @@ test('decline, save, reload, jump, inspect evidence, decline and accept recall',
 test('photo, edit, search and permanent delete on a phone',async({page:p})=>{
   await p.setViewportSize({width:360,height:800})
   await p.goto('/')
-  await button(p,'Chativity earrings').click()
-  await expect(p.locator('blockquote')).toHaveText('Someone complimented my Chativity earrings. We discovered something we had in common on our phones and took a photo together.')
+  await button(p,'ChatGPT Earrings').click()
+  await expect(p.locator('blockquote')).toHaveText('Someone complimented my ChatGPT Earrings. We discovered something we had in common on our phones and took a photo together.')
   await p.locator('input[type=file]').setInputFiles('public/flower-0.webp')
   await expect(p.locator('.memory-photo img')).toBeVisible()
   await button(p,'Edit memory').click()
