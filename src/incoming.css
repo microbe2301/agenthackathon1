@@ -1,0 +1,27 @@
+.incoming { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 252, 245, .6), rgba(230, 226, 218, .85) 70%);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: incoming-fade .35s ease-out; }
+.incoming-card { width: min(360px, 92vw); padding: 34px 28px 30px; border-radius: 34px; text-align: center; color: var(--ink);
+  background: rgba(255, 253, 249, .92); border: 1px solid rgba(201, 162, 74, .45); backdrop-filter: blur(18px);
+  box-shadow: 0 30px 80px rgba(60, 50, 30, .22), inset 0 0 0 1px rgba(255, 255, 255, .8); }
+.incoming-when { display: inline-block; padding: 5px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .04em;
+  color: #4a3a12; background: var(--champagne); border: 1px solid rgba(201, 162, 74, .5); }
+.incoming-avatar { position: relative; width: 108px; height: 108px; margin: 26px auto 18px; border-radius: 50%;
+  display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #ffffff, #f1ead9);
+  border: 1px solid rgba(201, 162, 74, .6); box-shadow: 0 10px 34px rgba(140, 106, 31, .22); }
+.incoming-avatar::before, .incoming-avatar::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  border: 2px solid rgba(201, 162, 74, .6); animation: incoming-pulse 2.2s ease-out infinite; }
+.incoming-avatar::after { animation-delay: 1.1s; border-color: rgba(154, 160, 170, .7); }
+.incoming-avatar img { width: 56px; height: 56px; }
+.incoming h2 { font: 500 32px/1.1 var(--serif); margin: 0 0 8px; color: var(--ink); }
+.incoming p { margin: 0 auto 28px; max-width: 280px; line-height: 1.5; color: var(--muted); font-size: 14px; }
+.incoming-actions { display: flex; justify-content: center; gap: 46px; }
+.incoming-actions button { display: flex; flex-direction: column; align-items: center; gap: 8px; border: 0;
+  background: none; cursor: pointer; font: inherit; font-size: 13px; color: var(--muted); }
+.incoming-actions button svg { box-sizing: content-box; padding: 18px; border-radius: 50%; color: #fff; }
+.incoming-decline svg { background: #a3362a; box-shadow: 0 8px 22px rgba(163, 54, 42, .3); }
+.incoming-accept svg { background: #2f7d4f; box-shadow: 0 0 0 6px rgba(47, 125, 79, .14), 0 8px 24px rgba(47, 125, 79, .35); animation: incoming-nudge 1.1s ease-in-out infinite; }
+@keyframes incoming-pulse { from { transform: scale(1); opacity: .8 } to { transform: scale(1.75); opacity: 0 } }
+@keyframes incoming-nudge { 0%, 100% { transform: rotate(0) } 20% { transform: rotate(-12deg) } 40% { transform: rotate(10deg) } 60% { transform: rotate(0) } }
+@keyframes incoming-fade { from { opacity: 0 } to { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .incoming-avatar::before, .incoming-avatar::after, .incoming-accept svg { animation: none } }

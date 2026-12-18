@@ -26,7 +26,7 @@ Allow about a minute for the worker to warm up before calling.
 3. Talk again and send the new example about doubting Resoma. Check the dated
    observations, decline, or choose **Revisit memory**. Close the card to see
    the highlighted flower. A matching positive memory must already exist.
-4. Open **Chativity earrings** and add a photo. Try editing the text, finding it
+4. Open **ChatGPT Earrings** and add a photo. Try editing the text, finding it
    from **Memories**, then deleting it. Older garden pages are reachable via
    the arrow buttons when there are more than five flowers.
 

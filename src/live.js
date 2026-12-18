@@ -6,10 +6,12 @@ const isVoiceAgent = participant =>
   participant.isAgent && !participant.attributes?.['lk.publish_on_behalf']
 
 // One room per conversation. Don't resume a disconnected Percept session.
-export async function joinVoice(signal, reflect, status) {
+// handlers: briefing() -> string, action(obj) -> Promise<string>,
+//           transcript({id, user, text, final}), ready({notify}).
+export async function joinVoice(signal, handlers, status, kind = '') {
   setLogLevel('silent')
   status('Getting the call ready…')
-  const response = await fetch('/api/voice', {
+  const response = await fetch('/api/voice' + (kind ? '?call=' + encodeURIComponent(kind) : ''), {
     method:'POST', headers:{'X-Garden':'voice'},
     signal: AbortSignal.any([signal, AbortSignal.timeout(6000)])
   })
@@ -28,6 +30,7 @@ export async function joinVoice(signal, reflect, status) {
     if (playbackReady) {
       clearTimeout(timer)
       status('Live with Mazed')
+      greetIfEvening()
     } else if (Array.from(room.remoteParticipants.values()).some(isVoiceAgent)) {
       status('Voice agent connected. Waiting for audio…')
     } else {
@@ -48,14 +51,43 @@ export async function joinVoice(signal, reflect, status) {
     void room.disconnect()
   }
   signal.addEventListener('abort', () => end(''), {once:true})
-  room.registerRpcMethod('resoma.reflect', async ({callerIdentity,payload}) => {
-    if (ended || !room.remoteParticipants.get(callerIdentity)?.isAgent) {
-      throw new Error('Invalid participant')
-    }
-    const {text} = JSON.parse(payload)
-    if (typeof text !== 'string' || !text.trim() || text.length > 3000) return 'Please repeat that more briefly.'
-    return (await reflect(text)).slice(0,3000)
+  const fromAgent = identity => !ended && room.remoteParticipants.get(identity)?.isAgent
+  room.registerRpcMethod('resoma.context', async ({callerIdentity}) => {
+    if (!fromAgent(callerIdentity)) throw new Error('Invalid participant')
+    return JSON.stringify({briefing: handlers.briefing().slice(0, 12000)})
   })
+  room.registerRpcMethod('resoma.action', async ({callerIdentity, payload}) => {
+    if (!fromAgent(callerIdentity)) throw new Error('Invalid participant')
+    return String(await handlers.action(JSON.parse(payload))).slice(0, 2000)
+  })
+  // Live transcript of what is actually said (agent speech and the user's words).
+  room.registerTextStreamHandler('lk.transcription', async (reader) => {
+    const attrs = reader.info.attributes ?? {}
+    const id = attrs['lk.segment_id'] || reader.info.id
+    const localTracks = [...room.localParticipant.trackPublications.keys()]
+    const user = localTracks.includes(attrs['lk.transcribed_track_id'])
+    let text = ''
+    for await (const chunk of reader) {
+      text += chunk
+      if (!ended) handlers.transcript({id, user, text, final: false})
+    }
+    if (!ended) handlers.transcript({id, user, text, final: true})
+  })
+  async function tellAgent(message) {
+    const agent = [...room.remoteParticipants.values()].find(isVoiceAgent)
+    if (!agent || ended) return
+    try {
+      await room.localParticipant.performRpc({destinationIdentity: agent.identity, method: 'resoma.event', payload: JSON.stringify(message)})
+    } catch { /* the conversation continues without the nudge */ }
+  }
+  handlers.ready?.({ notify: event => tellAgent({event}) })
+  // Evening check-in: once Resoma's audio is actually playing, ask it to speak first.
+  let greeted = false
+  function greetIfEvening() {
+    if (kind !== 'evening' || greeted) return
+    greeted = true
+    setTimeout(() => tellAgent({kind: 'evening_answered'}), 400)
+  }
   room.on(RoomEvent.ParticipantConnected, updateAgentStatus)
   room.on(RoomEvent.TrackSubscribed,(track, publication, participant) => {
     if (ended || track.kind !== Track.Kind.Audio || !isVoiceAgent(participant)) return
@@ -80,8 +112,8 @@ export async function joinVoice(signal, reflect, status) {
   })
   try {
     status('Connecting to LiveKit…')
-    deadline(networkError, 10000)
-    await room.connect(url,token, {peerConnectionTimeout: 9000})
+    deadline(networkError, 30000)
+    await room.connect(url,token, {peerConnectionTimeout: 25000})
     if (ended) return void room.disconnect()
     connected = true
     status('Waiting for microphone access…')

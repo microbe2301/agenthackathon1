@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
-import { CalendarDays, Camera, Flower2, Pencil, Trash2 } from 'lucide-react'
+import { CalendarDays, Camera, Flower2, Pencil, Sparkles, Trash2, User } from 'lucide-react'
+import { fixVocabulary, suggestMemory } from './suggest'
 import './memory.css'
 
 // Re-encode the selected file to keep the local copy small and strip metadata.
@@ -72,9 +73,33 @@ export default function Memory({ memory, onSave, onDelete, onClose }) {
       return
     }
     const topics = [...new Set(draft.topics.split(',').map(s => s.trim()).filter(Boolean))]
+    const people = [...new Set(draft.people.split(',').map(s => s.trim()).filter(Boolean))]
     run(async () => {
-      await onSave({ ...draft, title, text, summary: draft.summary.trim(), topics })
+      let next = { ...draft, title, text: fixVocabulary(text), summary: draft.summary.trim(), topics, people }
+      // Text changed but title/summary untouched: refresh them automatically.
+      const stale = text !== memory.text && title === memory.title && draft.summary === memory.summary
+      if (stale) {
+        const ai = await suggestMemory(next.text)
+        if (ai) next = { ...next, title: ai.title, summary: ai.summary, ai: true,
+          topics: ai.topics?.length ? ai.topics : topics,
+          people: [...new Set([...people, ...(ai.people ?? [])])],
+          mood: ['good', 'hard', 'neutral'].includes(ai.mood) ? ai.mood : next.mood }
+      }
+      await onSave(next)
       setDraft(null)
+    })
+  }
+
+  function regenerate() {
+    const text = fixVocabulary(draft.text.trim())
+    if (!text) return setError('Write your memory first.')
+    run(async () => {
+      const ai = await suggestMemory(text)
+      if (!ai) throw new Error('AI suggestion unavailable right now. You can still edit by hand.')
+      setDraft(d => ({ ...d, text, title: ai.title, summary: ai.summary, ai: true,
+        topics: ai.topics?.length ? ai.topics.join(', ') : d.topics,
+        people: [...new Set([...d.people.split(',').map(p => p.trim()).filter(Boolean), ...(ai.people ?? [])])].join(', '),
+        mood: ['good', 'hard', 'neutral'].includes(ai.mood) ? ai.mood : d.mood }))
     })
   }
 
@@ -119,7 +144,11 @@ export default function Memory({ memory, onSave, onDelete, onClose }) {
             <label>Date<input type="date" required {...field('date')} /></label>
             <label>In your words<textarea rows={4} required {...field('text')} /></label>
             <label>Summary<textarea rows={2} {...field('summary')} /></label>
+            <button type="button" onClick={regenerate}>
+              <Sparkles size={16} /> {busy ? 'Thinking…' : 'New AI title & summary'}
+            </button>
             <label>Topics (comma separated)<input {...field('topics')} /></label>
+            <label>People (comma separated)<input {...field('people')} /></label>
             {photoControl}
             <div className="memory-actions">
               <button type="button" onClick={() => { setError(''); setDraft(null) }}>Cancel</button>
@@ -133,10 +162,20 @@ export default function Memory({ memory, onSave, onDelete, onClose }) {
             <CalendarDays size={15} />
             {new Date(memory.date + 'T12:00:00').toLocaleDateString('en-US', { dateStyle: 'long' })}
           </time>
-          {!confirming && photoControl}
-          <blockquote>{memory.text}</blockquote>
-          {memory.summary && memory.summary !== memory.text && <p>{memory.summary}</p>}
-          {!!memory.topics.length && <div className="memory-topics">
+          {!confirming && <div className="memory-photo-wrap">
+            {photo && <span className="synced"><Flower2 size={13} /> Synced to flower</span>}
+            {photoControl}
+          </div>}
+          {memory.summary && memory.summary !== memory.text && <div className="reflection-card">
+            <span className="memory-label"><Sparkles size={14} /> AI Reflection Summary</span>
+            <p>{memory.summary}</p>
+          </div>}
+          <div className="original">
+            <span className="memory-label">Your original words</span>
+            <blockquote>{memory.text}</blockquote>
+          </div>
+          {!!(memory.topics.length || memory.people?.length) && <div className="memory-topics">
+            {(memory.people ?? []).map(person => <span key={'p-' + person} className="memory-person"><User size={13} /> {person}</span>)}
             {memory.topics.map(topic => <span key={topic}>{topic}</span>)}
           </div>}
           {confirming ? (
@@ -157,7 +196,7 @@ export default function Memory({ memory, onSave, onDelete, onClose }) {
               </button>
               <button className="memory-primary" onClick={() => {
                 setError('')
-                setDraft({ ...memory, topics: memory.topics.join(', ') })
+                setDraft({ ...memory, topics: memory.topics.join(', '), people: (memory.people ?? []).join(', ') })
               }}>
                 <Pencil size={15} /> Edit memory
               </button>
